@@ -52,12 +52,10 @@
 		"lint:eslint": "eslint --cache --cache-location ./node_modules/.cache/eslint . --ext .js,.ts,.jsx,.tsx",
 		"lint:types": "tsc -b"
 	},
-	"peerDependencies": {
-		"@playwright/test": "^1.64.1"
-	},
 	"dependencies": {
 		"@atomicsmash/smash-config": "^2.0.3",
 		"@atomicsmash/test-utils": "^6.0.4",
+		"@playwright/test": "^1.64.1",
 		"dotenv": "^17.4.2",
 		"yargs": "^18.2.0"
 	},

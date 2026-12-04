@@ -49,8 +49,6 @@ export async function handler() {
 	}
 	console.log(`
 Next steps:
-  1. npm install --save-dev @atomicsmash/qa @playwright/test
-  2. npx playwright install chromium
-  3. If the local site isn't https://<projectName>.test, add local: { url } to smash.config.ts
-  4. npx smash-qa run --env local`);
+  1. If the local site isn't https://<projectName>.test, add local: { url } to smash.config.ts
+  2. npx smash-qa run --env local (downloads Chromium on first run)`);
 }

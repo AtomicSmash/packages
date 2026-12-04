@@ -2,6 +2,7 @@ import type { Environment } from "../types.js";
 import type { ArgumentsCamelCase, Argv } from "yargs";
 import { getSmashConfig } from "@atomicsmash/smash-config";
 import { ENVIRONMENTS, resolveEnvironment } from "../environment.js";
+import { ensureBrowsers } from "../playwright.js";
 import { findServerErrorMarkers } from "../runtime/classify.js";
 import { createSessions } from "../session.js";
 
@@ -59,6 +60,7 @@ async function inspectPage(args: InspectArguments) {
 				args.as
 			] ?? [])
 		: [];
+	await ensureBrowsers("chromium");
 	const browser = await chromium.launch();
 	try {
 		const page = await browser.newPage({

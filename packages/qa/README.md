@@ -7,11 +7,12 @@ Declarative user-journey QA tests on top of Playwright. Environments come from `
 Needs Node 22.18 or later. Run from the site root (the folder with `smash.config.ts`):
 
 ```sh
-npm install --save-dev @atomicsmash/qa @playwright/test
-npx playwright install chromium
+npm install --save-dev @atomicsmash/qa
 npx smash-qa init
 npx smash-qa run --env local
 ```
+
+Playwright comes with the package, so the site doesn't need it as a dependency. `run` and `inspect` download the browsers they need the first time (Chromium, plus Firefox and WebKit for `--browsers all`). On Linux CI you may also need to run `npx playwright install-deps` once for the system libraries.
 
 `init` creates `qa/qa.config.ts`, a homepage journey in `qa/journeys/`, `qa/memory.md`, and git-ignores `.qa/`.
 
@@ -36,8 +37,7 @@ npm run build
 npm pack -w @atomicsmash/smash-config -w @atomicsmash/qa --pack-destination ~/smash-qa-packs
 
 # In the site
-npm install --no-save @playwright/test ~/smash-qa-packs/*.tgz
-npx playwright install chromium
+npm install --no-save ~/smash-qa-packs/*.tgz
 npx smash-qa init
 ```
 

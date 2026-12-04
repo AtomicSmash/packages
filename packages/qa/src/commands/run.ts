@@ -1,22 +1,22 @@
 import type { RunReport } from "../report.js";
 import type { Environment, RunContext } from "../types.js";
 import type { ArgumentsCamelCase, Argv } from "yargs";
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { join, relative, resolve } from "node:path";
 import { getSmashConfig } from "@atomicsmash/smash-config";
 import { ENVIRONMENTS, resolveEnvironment } from "../environment.js";
 import type { JourneySource } from "../project.js";
 import { findJourneys, getProjectPaths, loadQaConfig } from "../project.js";
+import type { BrowserChoice } from "../playwright.js";
+import { ensureBrowsers, runPlaywrightCli } from "../playwright.js";
 import { RUN_CONTEXT_VARIABLE } from "../runtime/context.js";
 import { createSessions } from "../session.js";
 
 type RunArguments = {
 	journeys: string[];
 	env: Environment;
-	browsers: "chromium" | "all";
+	browsers: BrowserChoice;
 	json: boolean;
 };
 
@@ -105,29 +105,20 @@ export default await createPlaywrightConfig();
 }
 
 /**
- * Run Playwright from the project's own install so journeys share its @playwright/test instance.
+ * Run the journeys with the bundled Playwright, passing the run context through the environment.
  */
 function runPlaywright(
 	configFile: string,
 	context: RunContext,
 	quiet: boolean,
 ) {
-	const playwrightCli = createRequire(resolve("package.json")).resolve(
-		"@playwright/test/cli",
-	);
-	return new Promise<number>((done, fail) => {
-		spawn(process.execPath, [playwrightCli, "test", "--config", configFile], {
-			stdio: ["ignore", quiet ? "ignore" : "inherit", "inherit"],
-			env: {
-				...process.env,
-				[RUN_CONTEXT_VARIABLE]: JSON.stringify(context),
-				...(quiet ? { SMASH_QA_QUIET: "1" } : {}),
-			},
-		})
-			.on("error", fail)
-			.on("exit", (code) => {
-				done(code ?? EXIT.setup);
-			});
+	return runPlaywrightCli(["test", "--config", configFile], {
+		stdio: ["ignore", quiet ? "ignore" : "inherit", "inherit"],
+		env: {
+			...process.env,
+			[RUN_CONTEXT_VARIABLE]: JSON.stringify(context),
+			...(quiet ? { SMASH_QA_QUIET: "1" } : {}),
+		},
 	});
 }
 
@@ -196,6 +187,7 @@ export async function handler(args: ArgumentsCamelCase<RunArguments>) {
 			reportFile: join(resultsDir, "report.json"),
 		};
 
+		await ensureBrowsers(args.browsers);
 		await writeRunFiles(runDir, sources);
 		const exitCode = await runPlaywright(
 			join(runDir, "playwright.config.mjs"),
