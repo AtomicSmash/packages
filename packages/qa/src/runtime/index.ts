@@ -1,6 +1,12 @@
-import type { Journey, JourneyExport } from "../types.js";
+import type {
+	Journey,
+	JourneyExport,
+	ResolvedSite,
+	RunContext,
+} from "../types.js";
 import { flattenJourneys, journeyFile } from "../project.js";
 import { FAILURE_ATTACHMENT, JOURNEY_ANNOTATION } from "../report.js";
+import { journeySites } from "../sites.js";
 import { readRunContext } from "./context.js";
 import { describeStep } from "./describe.js";
 import { describeFailure, trackPage } from "./evidence.js";
@@ -8,10 +14,14 @@ import { executeStep } from "./execute.js";
 import { test } from "@playwright/test";
 
 /**
- * Register a journey as a Playwright test, running each step as a reported test step.
+ * Register a journey on one site as a Playwright test, running each step as a reported test step.
  */
-function registerJourney(journey: Journey, file: string): void {
-	const context = readRunContext();
+function registerJourneyOnSite(
+	journey: Journey,
+	file: string,
+	[site, { baseURL, data }]: [string, ResolvedSite],
+	context: RunContext,
+): void {
 	test(
 		journey.name,
 		{
@@ -23,6 +33,7 @@ function registerJourney(journey: Journey, file: string): void {
 					mutates: journey.mutates ?? false,
 					tags: journey.tags ?? [],
 					as: journey.as,
+					site,
 				}),
 			},
 		},
@@ -32,7 +43,9 @@ function registerJourney(journey: Journey, file: string): void {
 				`Journey is not enabled for ${context.env}`,
 			);
 			if (journey.as) {
-				await page.context().addCookies(context.sessions[journey.as] ?? []);
+				await page
+					.context()
+					.addCookies(context.sessions[site]?.[journey.as] ?? []);
 			}
 			const evidence = trackPage(page);
 			for (const [index, step] of journey.steps.entries()) {
@@ -41,7 +54,8 @@ function registerJourney(journey: Journey, file: string): void {
 					async () => {
 						try {
 							await executeStep(page, step, {
-								data: context.data,
+								baseURL,
+								data,
 								consoleErrors: evidence.consoleErrors,
 							});
 						} catch (error) {
@@ -64,6 +78,32 @@ function registerJourney(journey: Journey, file: string): void {
 			}
 		},
 	);
+}
+
+/**
+ * Register a journey once for each site it runs on. Sites other than the default one are grouped
+ * under their name, so the same journey can run on several sites without a title clash.
+ */
+function registerJourney(journey: Journey, file: string): void {
+	const context = readRunContext();
+	const sites = journeySites(
+		journey,
+		Object.keys(context.sites),
+		context.defaultSite,
+	);
+	Object.entries(context.sites)
+		.filter(([name]) => sites.includes(name))
+		.forEach((site) => {
+			const [name] = site;
+			const register = () => {
+				registerJourneyOnSite(journey, file, site, context);
+			};
+			if (name === context.defaultSite) {
+				register();
+			} else {
+				test.describe(name, register);
+			}
+		});
 }
 
 /**

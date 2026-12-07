@@ -3,12 +3,16 @@ import type { ArgumentsCamelCase, Argv } from "yargs";
 import { getSmashConfig } from "@atomicsmash/smash-config";
 import { ENVIRONMENTS, resolveEnvironment } from "../environment.js";
 import { ensureBrowsers } from "../playwright.js";
+import { loadQaConfig } from "../project.js";
 import { findServerErrorMarkers } from "../runtime/classify.js";
+import { siteURL } from "../runtime/values.js";
 import { createSessions } from "../session.js";
+import { defaultSite, pickSites, resolveSites } from "../sites.js";
 
 type InspectArguments = {
 	path: string;
 	env: Environment;
+	site?: string;
 	as?: string;
 	json: boolean;
 };
@@ -25,13 +29,19 @@ export function builder(yargs: Argv) {
 		.positional("path", {
 			type: "string",
 			demandOption: true,
-			describe: "Path relative to the environment's base URL, e.g. /checkout",
+			describe: "Path relative to the site's base URL, e.g. /checkout",
 		})
 		.option("env", {
 			alias: "e",
 			choices: ENVIRONMENTS,
 			default: "local",
 			describe: "Environment from smash.config.ts to inspect",
+		})
+		.option("site", {
+			alias: "s",
+			type: "string",
+			describe:
+				"Multisite site from qa/qa.config.ts `sites` to inspect (main is the main site). Defaults to `defaultSite`",
 		})
 		.option("as", {
 			type: "string",
@@ -50,30 +60,38 @@ export function builder(yargs: Argv) {
  */
 async function inspectPage(args: InspectArguments) {
 	const { chromium } = await import("@playwright/test");
-	const smashConfig = await getSmashConfig(2);
-	const { baseURL, httpCredentials } = resolveEnvironment(
+	const [smashConfig, qaConfig] = await Promise.all([
+		getSmashConfig(2),
+		loadQaConfig(),
+	]);
+	const environment = resolveEnvironment(args.env, smashConfig);
+	const site = args.site ?? defaultSite(qaConfig);
+	const sites = pickSites(
+		resolveSites(args.env, environment.baseURL, qaConfig),
+		[site],
 		args.env,
-		smashConfig,
 	);
-	const cookies = args.as
-		? ((await createSessions(args.env, [args.as], smashConfig, baseURL))[
-				args.as
-			] ?? [])
-		: [];
+	const baseURL = sites[site]?.baseURL ?? environment.baseURL;
+	const sessions = args.as
+		? await createSessions(
+				args.env,
+				[{ site, baseURL, role: args.as }],
+				smashConfig,
+			)
+		: {};
 	await ensureBrowsers("chromium");
 	const browser = await chromium.launch();
 	try {
 		const page = await browser.newPage({
-			baseURL,
-			httpCredentials,
+			httpCredentials: environment.httpCredentials,
 			ignoreHTTPSErrors: args.env === "local",
 		});
-		await page.context().addCookies(cookies);
+		await page.context().addCookies(Object.values(sessions[site] ?? {}).flat());
 		const consoleErrors: string[] = [];
 		page.on("console", (message) => {
 			if (message.type() === "error") consoleErrors.push(message.text());
 		});
-		const response = await page.goto(args.path);
+		const response = await page.goto(siteURL(baseURL, args.path));
 		return {
 			url: page.url(),
 			status: response?.status(),

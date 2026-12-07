@@ -50,5 +50,6 @@ export async function handler() {
 	console.log(`
 Next steps:
   1. If the local site isn't https://<projectName>.test, add local: { url } to smash.config.ts
-  2. npx smash-qa run --env local (downloads Chromium on first run)`);
+  2. On a multisite network, list its other sites in qa/qa.config.ts \`sites\` (/as-qa:setup does this for you)
+  3. npx smash-qa run --env local (downloads Chromium on first run)`);
 }

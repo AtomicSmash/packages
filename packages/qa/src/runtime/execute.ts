@@ -1,10 +1,12 @@
 import type { Step, Target } from "../types.js";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { pathMatches, resolveValue } from "./values.js";
+import { pathMatches, resolveValue, sitePath, siteURL } from "./values.js";
 
 /** What a step needs from the run besides the page. */
 export type StepContext = {
+	/** The base URL of the site the journey runs on; paths are relative to it. */
+	baseURL: string;
 	data: Record<string, string>;
 	consoleErrors: readonly string[];
 };
@@ -45,7 +47,9 @@ export async function executeStep(
 
 	switch (step.action) {
 		case "visit": {
-			const response = await page.goto(value(step.path));
+			const response = await page.goto(
+				siteURL(context.baseURL, value(step.path)),
+			);
 			if (response && response.status() >= 400) {
 				throw new Error(
 					`Navigation to ${page.url()} returned HTTP ${response.status().toString()}`,
@@ -75,9 +79,16 @@ export async function executeStep(
 		case "expectUrl": {
 			const expected = value(step.path);
 			await expect
-				.poll(() => pathMatches(new URL(page.url()).pathname, expected), {
-					message: `expected URL path to match "${expected}"`,
-				})
+				.poll(
+					() =>
+						pathMatches(
+							sitePath(context.baseURL, new URL(page.url()).pathname),
+							expected,
+						),
+					{
+						message: `expected URL path to match "${expected}"`,
+					},
+				)
 				.toBe(true);
 			return;
 		}

@@ -70,6 +70,11 @@ export type Journey = {
 	tags?: string[];
 	/** A WordPress role to run as, logged in as the `smash-qa-<role>` user. Logged out when omitted. */
 	as?: string;
+	/**
+	 * Multisite sites to run on, by their name in qa/qa.config.ts `sites`, or `"all"`.
+	 * Defaults to qa/qa.config.ts `defaultSite`.
+	 */
+	sites?: string[] | "all";
 	steps: LocatedStep[];
 	/** Where the journey was defined; set by `journey()`. */
 	location?: SourceLocation;
@@ -78,12 +83,34 @@ export type Journey = {
 /** What a journey file default-exports: one journey, or several related ones. */
 export type JourneyExport = Journey | Journey[];
 
+/** Named test data per environment, referenced in journeys with `data("key")`. */
+export type EnvironmentData = Partial<
+	Record<Environment, Record<string, string>>
+>;
+
+/**
+ * A multisite site: a path on the environment's domain (subdirectory sites, e.g. `/shop/`) or a
+ * full URL (subdomain or mapped-domain sites), either the same everywhere or per environment.
+ */
+export type SiteConfig =
+	| string
+	| {
+			/** Leave an environment out when the site doesn't exist there; its journeys are skipped. */
+			url: string | Partial<Record<Environment, string>>;
+			/** Test data for this site, merged over the environment's `data`. */
+			data?: EnvironmentData;
+	  };
+
 /** Per-project QA settings in qa/qa.config.ts. */
 export type QaConfig = {
 	/** The journeys to run, usually one import per journey file. Comment one out to skip it. */
 	journeys?: JourneyExport[];
 	/** Named test data per environment, referenced in journeys with `data("key")`. */
-	data?: Partial<Record<Environment, Record<string, string>>>;
+	data?: EnvironmentData;
+	/** Multisite sites journeys can run on, by name. The main site is always available as `main`. */
+	sites?: Record<string, SiteConfig>;
+	/** The site journeys without `sites` run on: `main` (the default) or a name from `sites`. */
+	defaultSite?: string;
 	/** Per-journey timeout in milliseconds. */
 	timeout?: number;
 };
@@ -100,14 +127,24 @@ export type SessionCookie = {
 	sameSite: "Lax";
 };
 
+/** A site as it exists on the environment being run. */
+export type ResolvedSite = {
+	baseURL: string;
+	data: Record<string, string>;
+};
+
 /** Context handed from the CLI to the Playwright process for a single run. */
 export type RunContext = {
 	env: Environment;
+	/** The environment's URL from smash.config.ts, which is also the main site's. */
 	baseURL: string;
 	httpCredentials?: { username: string; password: string };
-	data: Record<string, string>;
-	/** Login cookies per role, for journeys with `as`. */
-	sessions: Record<string, SessionCookie[]>;
+	/** The sites this run covers, by name. */
+	sites: Record<string, ResolvedSite>;
+	/** The site journeys without `sites` run on. */
+	defaultSite: string;
+	/** Login cookies per site, then per role, for journeys with `as`. */
+	sessions: Record<string, Record<string, SessionCookie[]>>;
 	browsers: "chromium" | "all";
 	timeout: number;
 	qaDir: string;

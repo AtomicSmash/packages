@@ -25,7 +25,7 @@ Install the `as-qa` plugin from the [Atomic Smash marketplace](https://github.co
 /plugin install as-qa@atomic-smash
 ```
 
-This adds `/as-qa:write-journey` (writes a journey from a description) and `/as-qa:run-journeys` (runs journeys, heals drifted tests and reports real bugs). Run `/plugin` to check it's installed and enabled.
+This adds `/as-qa:setup` (sets up QA on a site, including multisite sites, and can stand in for `init` above), `/as-qa:write-journey` (writes a journey from a description) and `/as-qa:run-journeys` (runs journeys, heals drifted tests and reports real bugs). Run `/plugin` to check it's installed and enabled.
 
 ### Before release
 
@@ -98,20 +98,48 @@ Journey names must be unique. Imports between QA files need the `.ts` extension.
 - **Actions:** `visit`, `click`, `fill`, `select`, `check`, `press`, `waitFor`, `a11y`.
 - **Assertions:** `expect.text`, `expect.visible`, `expect.url` (trailing `*` matches any suffix), `expect.title`, `expect.noConsoleErrors`.
 - **Values:** `env("NAME")` reads from the environment or `.env`. `data("key")` reads per-environment data from `qa.config.ts`'s `data` option.
-- **Options:** `envs: ["local", "staging"]` limits where a journey runs. `mutates: true` marks journeys that change data. `as: "<role>"` runs logged in.
+- **Options:** `envs: ["local", "staging"]` limits where a journey runs. `mutates: true` marks journeys that change data. `as: "<role>"` runs logged in. `sites: ["shop"]` or `sites: "all"` runs on multisite sites.
 
 ### Logged-in journeys
 
 `as: "customer"` logs in with WP-CLI, so no credentials are needed. It creates (or reuses) a `smash-qa-customer` user and loads a 2-hour session cookie before the first step. On staging, WP-CLI runs over SSH using `staging.ssh` from `smash.config.ts`. If the role doesn't exist, the run stops with a setup error.
 
+### Multisite
+
+List the network's sites in `qa/qa.config.ts`. The main site is always there as `main`.
+
+```ts
+export default defineQaConfig({
+	journeys: [homepage, trade],
+	// Optional: where journeys without `sites` run. Defaults to main.
+	defaultSite: "shop",
+	sites: {
+		// Subdirectory site: a path on each environment's domain.
+		shop: "/shop/",
+		// Subdomain or mapped-domain site: a full URL per environment.
+		trade: {
+			url: {
+				local: "https://trade.example.test",
+				staging: "https://trade.staging.example.com",
+			},
+			data: { local: { product: "/product/trade-qa-product/" } },
+		},
+	},
+});
+```
+
+Journeys without `sites` run on `defaultSite`. Running each journey on one site is usually enough. Set `sites: ["trade"]` for journeys about a particular site, and `sites: "all"` only for things every site must do, such as the homepage loading. `run` stops with a setup error if `defaultSite` has no URL on the environment, unless `--site` picks the sites. Paths in `visit()` and `expect.url()` are relative to the site, so `visit("/cart/")` opens `/shop/cart/` on `shop`.
+
+A site's `data` is merged over the environment's `data`. If a site has no URL for an environment, its journeys are skipped there. Logged-in journeys log in on each site, and the `smash-qa-<role>` user is added to that site with the role if needed.
+
 ## Commands
 
-| Command                                                          | What it does                                                     |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `smash-qa init`                                                  | Scaffold `qa/` without overwriting anything.                     |
-| `smash-qa run [filters..] --env local\|staging [--browsers all]` | Run journeys (optionally filtered by name or file).              |
-| `smash-qa inspect <path> --env local\|staging [--as <role>]`     | Print a page's accessibility tree, to find real roles and names. |
-| `smash-qa list`                                                  | List configured journeys.                                        |
+| Command                                                                         | What it does                                                     |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `smash-qa init`                                                                 | Scaffold `qa/` without overwriting anything.                     |
+| `smash-qa run [filters..] --env local\|staging [--site <a,b>] [--browsers all]` | Run journeys (optionally filtered by name, file or site).        |
+| `smash-qa inspect <path> --env local\|staging [--site <name>] [--as <role>]`    | Print a page's accessibility tree, to find real roles and names. |
+| `smash-qa list`                                                                 | List configured journeys.                                        |
 
 Add `--json` to any command for machine-readable output. `run` exits `0` if all passed, `1` if any failed, `2` on a setup or config error.
 
@@ -119,8 +147,13 @@ Environments: `local` uses `local.url` (default `https://{projectName}.test`); `
 
 ## The report
 
-Each run writes `.qa/results/<run>/report.json` and `.qa/latest-report.json`. For each failure it records:
+Each run writes `.qa/results/<run>/report.json` and `.qa/latest-report.json`.
 
+`journeys` has one result per journey, site and browser. `issues` groups failed results into distinct problems: the same journey failing at the same step in the same way. Each issue lists the `sites` it failed on, the sites it passed on (`passedOn`), the browsers, and the indexes of its results, so a problem on five sites is triaged once. The printed summary shows one line per issue.
+
+For each failed result it records:
+
+- the `site` it ran on (`main` for the main site)
 - the failing step and its `file:line`
 - a `failureClass`: `locator-not-found`, `locator-ambiguous`, `assertion-mismatch`, `navigation`, `http-error`, `config`, `timeout` or `unknown`
 - `bugSignals`: 5xx responses, PHP/WordPress errors, console errors, or a missing element with nothing similar on the page

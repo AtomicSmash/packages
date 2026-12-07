@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { parseSession, toPlaywrightCookies, wpCommand } from "../session";
+import {
+	loginBatches,
+	parseSession,
+	toPlaywrightCookies,
+	wpCommand,
+} from "../session";
 
 const staging = (overrides: { port?: number; webRoot?: string } = {}) => ({
 	staging: {
@@ -127,4 +132,23 @@ test("drops cookie paths that aren't site paths, e.g. a URL built without a host
 			"https://site.test",
 		).map(({ path }) => path),
 	).toEqual(["/wp/wp-admin"]);
+});
+
+test("groups logins by role, one site after another, without repeats", () => {
+	const login = (role: string, site: string) => ({
+		role,
+		site,
+		baseURL: `https://${site}.test`,
+	});
+	expect(
+		loginBatches([
+			login("customer", "main"),
+			login("editor", "main"),
+			login("customer", "shop"),
+			login("customer", "main"),
+		]),
+	).toEqual([
+		[login("customer", "main"), login("customer", "shop")],
+		[login("editor", "main")],
+	]);
 });

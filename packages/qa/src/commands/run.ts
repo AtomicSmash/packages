@@ -1,5 +1,10 @@
 import type { RunReport } from "../report.js";
-import type { Environment, RunContext } from "../types.js";
+import type {
+	Environment,
+	Journey,
+	ResolvedSite,
+	RunContext,
+} from "../types.js";
 import type { ArgumentsCamelCase, Argv } from "yargs";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -12,10 +17,19 @@ import type { BrowserChoice } from "../playwright.js";
 import { ensureBrowsers, runPlaywrightCli } from "../playwright.js";
 import { RUN_CONTEXT_VARIABLE } from "../runtime/context.js";
 import { createSessions } from "../session.js";
+import {
+	assertDefaultSiteExists,
+	assertKnownSites,
+	defaultSite,
+	journeySites,
+	pickSites,
+	resolveSites,
+} from "../sites.js";
 
 type RunArguments = {
 	journeys: string[];
 	env: Environment;
+	site: string[];
 	browsers: BrowserChoice;
 	json: boolean;
 };
@@ -44,6 +58,15 @@ export function builder(yargs: Argv) {
 			choices: ENVIRONMENTS,
 			default: "local",
 			describe: "Environment from smash.config.ts to run against",
+		})
+		.option("site", {
+			alias: "s",
+			type: "string",
+			default: [] as string[],
+			coerce: (value: string | string[]) =>
+				[value].flat().flatMap((sites) => sites.split(",").filter(Boolean)),
+			describe:
+				"Only run on these multisite sites from qa/qa.config.ts `sites`, comma-separated (main is the main site)",
 		})
 		.option("browsers", {
 			choices: ["chromium", "all"] as const,
@@ -105,6 +128,22 @@ export default await createPlaywrightConfig();
 }
 
 /**
+ * Pair each journey with every site it runs on in this run.
+ */
+const journeyRuns = (
+	journeys: Journey[],
+	sites: Record<string, ResolvedSite>,
+	defaultSiteName: string,
+) =>
+	Object.entries(sites).flatMap(([site, { baseURL }]) =>
+		journeys
+			.filter(
+				(journey) => journeySites(journey, [site], defaultSiteName).length,
+			)
+			.map((journey) => ({ journey, site, baseURL })),
+	);
+
+/**
  * Run the journeys with the bundled Playwright, passing the run context through the environment.
  */
 function runPlaywright(
@@ -126,17 +165,26 @@ function runPlaywright(
  * Print a short summary of the report for people; the skill reads the JSON file.
  */
 function printSummary(report: RunReport, reportFile: string) {
-	const { passed, failed, skipped } = report.summary;
+	const { passed, failed, skipped, issues } = report.summary;
+	const siteURLs = Object.entries(report.sites);
+	const isMultisite = siteURLs.length > 1;
+	const siteList = isMultisite
+		? siteURLs.map(([name, url]) => `\n  ${name}: ${url}`).join("")
+		: "";
+	const issueCount =
+		failed > issues
+			? ` (${issues.toString()} distinct issue${issues === 1 ? "" : "s"})`
+			: "";
 	console.log(
-		`\n${report.env} (${report.baseURL}): ${passed.toString()} passed, ${failed.toString()} failed, ${skipped.toString()} skipped`,
+		`\n${report.env} (${report.baseURL}): ${passed.toString()} passed, ${failed.toString()} failed${issueCount}, ${skipped.toString()} skipped${siteList}`,
 	);
-	report.journeys
-		.filter(({ failure }) => failure)
-		.forEach(({ name, failure }) => {
-			console.log(
-				`  ✗ ${name} — step ${((failure?.index ?? 0) + 1).toString()} "${failure?.description ?? ""}" [${failure?.failureClass ?? "unknown"}]`,
-			);
-		});
+	report.issues.forEach(({ journey, sites, step, failureClass }) => {
+		const where = isMultisite ? ` [${sites.join(", ")}]` : "";
+		const at = step
+			? `step ${(step.index + 1).toString()} "${step.description}"`
+			: "outside a step";
+		console.log(`  ✗ ${journey}${where} — ${at} [${failureClass}]`);
+	});
 	console.log(`Report: ${reportFile}`);
 }
 
@@ -165,21 +213,32 @@ export async function handler(args: ArgumentsCamelCase<RunArguments>) {
 			`${args.env}-${new Date().toISOString().replace(/[:.]/g, "-")}`,
 		);
 		const environment = resolveEnvironment(args.env, smashConfig);
-		const roles = sources.flatMap(({ journeys }) =>
-			journeys.flatMap(({ as }) => (as ? [as] : [])),
-		);
+		const journeys = sources.flatMap(({ journeys }) => journeys);
+		assertKnownSites(journeys, qaConfig);
+		const defaultSiteName = defaultSite(qaConfig);
+		const allSites = resolveSites(args.env, environment.baseURL, qaConfig);
+		if (!args.site.length) {
+			assertDefaultSiteExists(allSites, defaultSiteName, args.env);
+		}
+		const sites = pickSites(allSites, args.site, args.env);
+		const runs = journeyRuns(journeys, sites, defaultSiteName);
+		if (!runs.length) {
+			throw new Error(
+				`None of the selected journeys run on ${Object.keys(sites).join(", ")} on ${args.env}. Check the journeys' \`sites\` and --site.`,
+			);
+		}
 		const context: RunContext = {
 			env: args.env,
 			...environment,
-			data: qaConfig.data?.[args.env] ?? {},
-			sessions: roles.length
-				? await createSessions(
-						args.env,
-						roles,
-						smashConfig,
-						environment.baseURL,
-					)
-				: {},
+			sites,
+			defaultSite: defaultSiteName,
+			sessions: await createSessions(
+				args.env,
+				runs.flatMap(({ journey, site, baseURL }) =>
+					journey.as ? [{ site, baseURL, role: journey.as }] : [],
+				),
+				smashConfig,
+			),
 			browsers: args.browsers,
 			timeout: qaConfig.timeout ?? 60_000,
 			qaDir: runDir,

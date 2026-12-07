@@ -13,7 +13,8 @@ const SESSION_MARKER = "SMASH_QA_SESSION:";
 
 /**
  * PHP run through `wp eval-file -` that finds or creates the `smash-qa-<role>` user and prints
- * login cookies for a new session. It never sets or reveals a usable password.
+ * login cookies for a new session. It never sets or reveals a usable password. On multisite, WP-CLI's
+ * `--url` picks the site, and roles are per site, so `set_role()` also adds the user to that site.
  */
 export const SESSION_PHP = `<?php
 [ $role, $ttl, $secure ] = $args;
@@ -157,38 +158,75 @@ function run(command: string, args: string[], input: string) {
 	});
 }
 
+/** A role to log in as on a site. */
+export type Login = { site: string; baseURL: string; role: string };
+
 /**
- * Log in as each role on an environment via WP-CLI, returning the cookies per role.
+ * Group logins by role, dropping repeats. Each group must run one site at a time: the first login
+ * for a role creates its network-wide `smash-qa-<role>` user, and parallel creates would clash.
+ */
+export function loginBatches(logins: Login[]): Login[][] {
+	const unique = [
+		...new Map(
+			logins.map((login) => [`${login.role}@${login.site}`, login]),
+		).values(),
+	];
+	return [...new Set(unique.map(({ role }) => role))].map((role) =>
+		unique.filter((login) => login.role === role),
+	);
+}
+
+/**
+ * Log in as a role on one site via WP-CLI, adding the user to that site if needed, and return its cookies.
+ */
+async function createSession(
+	env: Environment,
+	{ role, baseURL }: Login,
+	config: Pick<SmashConfigV2Resolved, "staging">,
+): Promise<SessionCookie[]> {
+	try {
+		if (!ROLE_PATTERN.test(role)) {
+			throw new Error("Roles may only contain letters, numbers, - and _.");
+		}
+		const { command, args } = wpCommand(env, config, [
+			`--url=${baseURL}`,
+			"eval-file",
+			"-",
+			role,
+			SESSION_TTL_SECONDS.toString(),
+			new URL(baseURL).protocol === "https:" ? "1" : "0",
+		]);
+		const session = parseSession(await run(command, args, SESSION_PHP));
+		return toPlaywrightCookies(session, baseURL);
+	} catch (error) {
+		throw new Error(
+			`Couldn't log in as "${role}" on ${env} (${baseURL}): ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+}
+
+/**
+ * Log in as each role on each site via WP-CLI, returning the cookies per site, then per role.
  */
 export async function createSessions(
 	env: Environment,
-	roles: string[],
+	logins: Login[],
 	config: Pick<SmashConfigV2Resolved, "staging">,
-	baseURL: string,
-): Promise<Record<string, SessionCookie[]>> {
-	const secure = new URL(baseURL).protocol === "https:" ? "1" : "0";
-	const sessions = await Promise.all(
-		[...new Set(roles)].map(async (role) => {
-			try {
-				if (!ROLE_PATTERN.test(role)) {
-					throw new Error("Roles may only contain letters, numbers, - and _.");
-				}
-				const { command, args } = wpCommand(env, config, [
-					`--url=${baseURL}`,
-					"eval-file",
-					"-",
-					role,
-					SESSION_TTL_SECONDS.toString(),
-					secure,
-				]);
-				const session = parseSession(await run(command, args, SESSION_PHP));
-				return [role, toPlaywrightCookies(session, baseURL)] as const;
-			} catch (error) {
-				throw new Error(
-					`Couldn't log in as "${role}" on ${env}: ${error instanceof Error ? error.message : String(error)}`,
-				);
+): Promise<Record<string, Record<string, SessionCookie[]>>> {
+	const batches = await Promise.all(
+		loginBatches(logins).map(async (batch) => {
+			const minted: [Login, SessionCookie[]][] = [];
+			for (const login of batch) {
+				minted.push([login, await createSession(env, login, config)]);
 			}
+			return minted;
 		}),
 	);
-	return Object.fromEntries(sessions);
+	return batches.flat().reduce<Record<string, Record<string, SessionCookie[]>>>(
+		(sessions, [{ site, role }, cookies]) => ({
+			...sessions,
+			[site]: { ...sessions[site], [role]: cookies },
+		}),
+		{},
+	);
 }

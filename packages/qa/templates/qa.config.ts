@@ -19,4 +19,15 @@ export default defineQaConfig({
 			// product: "/product/qa-test-product/",
 		},
 	},
+
+	/**
+	 * Multisite only: the network's other sites, as a path (subdirectory sites) or a URL per
+	 * environment. Journeys opt in with sites: ["shop"] or sites: "all"; the rest run on
+	 * defaultSite (main unless set).
+	 */
+	// defaultSite: "shop",
+	// sites: {
+	// 	shop: "/shop/",
+	// 	trade: { url: { local: "https://trade.example.test", staging: "https://trade.staging.example.com" } },
+	// },
 });

@@ -1,12 +1,13 @@
 import type { ArgumentsCamelCase, Argv } from "yargs";
 import { ENVIRONMENTS } from "../environment.js";
-import { findJourneys, journeyFile } from "../project.js";
+import { findJourneys, journeyFile, loadQaConfig } from "../project.js";
+import { defaultSite, journeySites, siteNames } from "../sites.js";
 
 type ListArguments = { json: boolean };
 
 export const command = "list";
 export const describe =
-	"List the journeys in qa/qa.config.ts with their environments and tags.";
+	"List the journeys in qa/qa.config.ts with their environments, sites and tags.";
 
 /**
  * Define the list command's arguments.
@@ -23,11 +24,16 @@ export function builder(yargs: Argv) {
  * Print every journey listed in qa/qa.config.ts.
  */
 export async function handler(args: ArgumentsCamelCase<ListArguments>) {
-	const journeys = (await findJourneys()).flatMap(({ file, journeys }) =>
+	const [sources, qaConfig] = await Promise.all([
+		findJourneys(),
+		loadQaConfig(),
+	]);
+	const journeys = sources.flatMap(({ file, journeys }) =>
 		journeys.map((journey) => ({
 			file: journeyFile(journey, file),
 			name: journey.name,
 			envs: journey.envs ?? ENVIRONMENTS,
+			sites: journeySites(journey, siteNames(qaConfig), defaultSite(qaConfig)),
 			mutates: journey.mutates ?? false,
 			tags: journey.tags ?? [],
 			as: journey.as,
@@ -42,11 +48,13 @@ export async function handler(args: ArgumentsCamelCase<ListArguments>) {
 		console.log("No journeys listed in qa/qa.config.ts.");
 		return;
 	}
-	journeys.forEach(({ file, name, envs, mutates, tags, as, steps }) => {
+	const isMultisite = siteNames(qaConfig).length > 1;
+	journeys.forEach(({ file, name, envs, sites, mutates, tags, as, steps }) => {
 		const details = [
 			file,
 			`${steps.toString()} steps`,
 			envs.join(", "),
+			isMultisite && `on ${sites.join(", ")}`,
 			as && `as ${as}`,
 			mutates && "changes data",
 			tags.join(", "),

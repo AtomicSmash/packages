@@ -42,6 +42,26 @@ export function describeValue(value: Value): string {
 }
 
 /**
+ * Resolve a journey path against a site's base URL. Paths stay inside a subdirectory site, so `/cart/`
+ * on `https://example.test/shop/` is `https://example.test/shop/cart/`. Full URLs are left alone.
+ */
+export function siteURL(baseURL: string, path: string): string {
+	const base = baseURL.endsWith("/") ? baseURL : `${baseURL}/`;
+	return new URL(path.replace(/^\/+/, ""), base).href;
+}
+
+/**
+ * Turn a page's URL path into one relative to the site, the inverse of {@link siteURL}.
+ * Paths outside a subdirectory site are returned unchanged, so they never match a site path.
+ */
+export function sitePath(baseURL: string, pathname: string): string {
+	const basePath = new URL(baseURL).pathname.replace(/\/+$/, "");
+	const isInside =
+		basePath && (pathname === basePath || pathname.startsWith(`${basePath}/`));
+	return isInside ? pathname.slice(basePath.length) || "/" : pathname;
+}
+
+/**
  * Check a URL path against an expected path, where a trailing `*` matches any suffix.
  */
 export function pathMatches(actualPath: string, expectedPath: string): boolean {
