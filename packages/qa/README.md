@@ -27,6 +27,19 @@ Install the `as-qa` plugin from the [Atomic Smash marketplace](https://github.co
 
 This adds `/as-qa:setup` (sets up QA on a site, including multisite sites, and can stand in for `init` above), `/as-qa:write-journey` (writes a journey from a description) and `/as-qa:run-journeys` (runs journeys, heals drifted tests and reports real bugs). Run `/plugin` to check it's installed and enabled.
 
+The skills' source lives in the marketplace repo. `packages/qa/skills` is a symlink to it, so you can edit them alongside the package. For it to resolve, clone the marketplace next to this repo:
+
+```sh
+# From the folder that contains this repo
+git clone git@github.com:AtomicSmash/atomic-smash-claude-marketplace.git
+```
+
+If the link is missing, recreate it from `packages/qa`:
+
+```sh
+ln -s ../../../atomic-smash-claude-marketplace/plugins/as-qa/skills skills
+```
+
 ### Before release
 
 To try unreleased changes, install packed tarballs instead. Don't use `npm link` or `file:`, as Playwright then loads twice and fails.
