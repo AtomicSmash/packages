@@ -5,15 +5,15 @@ import { pathToFileURL } from "node:url";
 
 /** Where a project's committed QA files and generated run files live. */
 export const getProjectPaths = (cwd = process.cwd()) => ({
-	qaDir: resolve(cwd, "qa"),
-	journeysDir: resolve(cwd, "qa/journeys"),
-	qaConfigFile: resolve(cwd, "qa/qa.config.ts"),
-	runDir: resolve(cwd, ".qa"),
+	qaDir: resolve(cwd, ".qa"),
+	journeysDir: resolve(cwd, ".qa/journeys"),
+	qaConfigFile: resolve(cwd, ".qa/qa.config.ts"),
+	runDir: resolve(cwd, ".qa/run"),
 });
 
 /** A module journeys are loaded from, and the journeys selected from it. */
 export type JourneySource = {
-	/** Path relative to the project root: qa/qa.config.ts, or a journey file run directly. */
+	/** Path relative to the project root: .qa/qa.config.ts, or a journey file run directly. */
 	file: string;
 	journeys: Journey[];
 };
@@ -44,7 +44,7 @@ export const journeyFile = (
 ) => (journey.location ? relative(cwd, journey.location.file) : fallback);
 
 /**
- * Load qa/qa.config.ts, or an empty config when the project has none.
+ * Load .qa/qa.config.ts, or an empty config when the project has none.
  */
 export async function loadQaConfig(cwd = process.cwd()): Promise<QaConfig> {
 	const { qaConfigFile } = getProjectPaths(cwd);
@@ -52,8 +52,8 @@ export async function loadQaConfig(cwd = process.cwd()): Promise<QaConfig> {
 }
 
 /**
- * Load the journeys listed in qa/qa.config.ts, or those exported by journey files given directly.
- * A direct file is how the healing skill trials a fix from `.qa/heal/` without touching the config.
+ * Load the journeys listed in .qa/qa.config.ts, or those exported by journey files given directly.
+ * A direct file is how the healing skill trials a fix from `.qa/run/heal/` without touching the config.
  */
 async function loadSources(files: string[], cwd: string) {
 	if (!files.length) {
@@ -92,7 +92,7 @@ function assertUniqueNames(sources: JourneySource[]) {
 
 /**
  * Find the journeys to run. Filters that are `.journey.ts` files are loaded directly instead of
- * qa/qa.config.ts; every other filter keeps journeys whose name or file contains it.
+ * .qa/qa.config.ts; every other filter keeps journeys whose name or file contains it.
  */
 export async function findJourneys(
 	filters: string[] = [],

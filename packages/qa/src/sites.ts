@@ -19,7 +19,7 @@ function siteLocation(site: SiteConfig, env: Environment) {
 
 /**
  * Work out the base URL and test data of every site on an environment: the main site, plus the
- * multisite sites in qa/qa.config.ts that exist there. Paths resolve against the environment's domain.
+ * multisite sites in .qa/qa.config.ts that exist there. Paths resolve against the environment's domain.
  */
 export function resolveSites(
 	env: Environment,
@@ -28,7 +28,7 @@ export function resolveSites(
 ): Record<string, ResolvedSite> {
 	if (MAIN_SITE in sites) {
 		throw new Error(
-			`"${MAIN_SITE}" is the environment's own site, so it can't be listed in qa/qa.config.ts \`sites\`.`,
+			`"${MAIN_SITE}" is the environment's own site, so it can't be listed in .qa/qa.config.ts \`sites\`.`,
 		);
 	}
 	const envData = data?.[env] ?? {};
@@ -86,7 +86,7 @@ export function journeySites(
 }
 
 /**
- * Throw when qa/qa.config.ts `defaultSite`, or a journey's `sites`, names a site that isn't declared.
+ * Throw when .qa/qa.config.ts `defaultSite`, or a journey's `sites`, names a site that isn't declared.
  */
 export function assertKnownSites(
 	journeys: Journey[],
@@ -108,7 +108,7 @@ export function assertKnownSites(
 	];
 	if (problems.length) {
 		throw new Error(
-			`${problems.join("; ")}. Sites are listed in qa/qa.config.ts \`sites\`: ${known.join(", ")}.`,
+			`${problems.join("; ")}. Sites are listed in .qa/qa.config.ts \`sites\`: ${known.join(", ")}.`,
 		);
 	}
 }
@@ -124,7 +124,7 @@ export function assertDefaultSiteExists(
 ) {
 	if (!(defaultSiteName in sites)) {
 		throw new Error(
-			`The default site "${defaultSiteName}" has no URL for ${env}. Add one to its \`url\` in qa/qa.config.ts, or change \`defaultSite\`.`,
+			`The default site "${defaultSiteName}" has no URL for ${env}. Add one to its \`url\` in .qa/qa.config.ts, or change \`defaultSite\`.`,
 		);
 	}
 }

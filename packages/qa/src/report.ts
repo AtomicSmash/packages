@@ -46,7 +46,7 @@ export type JourneyResult = {
 	tags: string[];
 	/** The WordPress role the journey ran as, if logged in. */
 	as?: string;
-	/** The site the journey ran on, by its name in qa/qa.config.ts; `main` for the main site. */
+	/** The site the journey ran on, by its name in .qa/qa.config.ts; `main` for the main site. */
 	site: string;
 	status: "passed" | "failed" | "skipped" | "timedOut" | "interrupted";
 	durationMs: number;

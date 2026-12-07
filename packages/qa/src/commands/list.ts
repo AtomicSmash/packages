@@ -7,7 +7,7 @@ type ListArguments = { json: boolean };
 
 export const command = "list";
 export const describe =
-	"List the journeys in qa/qa.config.ts with their environments, sites and tags.";
+	"List the journeys in .qa/qa.config.ts with their environments, sites and tags.";
 
 /**
  * Define the list command's arguments.
@@ -21,7 +21,7 @@ export function builder(yargs: Argv) {
 }
 
 /**
- * Print every journey listed in qa/qa.config.ts.
+ * Print every journey listed in .qa/qa.config.ts.
  */
 export async function handler(args: ArgumentsCamelCase<ListArguments>) {
 	const [sources, qaConfig] = await Promise.all([
@@ -45,7 +45,7 @@ export async function handler(args: ArgumentsCamelCase<ListArguments>) {
 		return;
 	}
 	if (!journeys.length) {
-		console.log("No journeys listed in qa/qa.config.ts.");
+		console.log("No journeys listed in .qa/qa.config.ts.");
 		return;
 	}
 	const isMultisite = siteNames(qaConfig).length > 1;

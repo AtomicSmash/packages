@@ -29,19 +29,19 @@ const namesBySource = async (filters: string[] = []) =>
 
 beforeAll(() => {
 	cwd = mkdtempSync(join(tmpdir(), "smash-qa-"));
-	mkdirSync(join(cwd, "qa/journeys"), { recursive: true });
-	mkdirSync(join(cwd, ".qa/heal"), { recursive: true });
+	mkdirSync(join(cwd, ".qa/journeys"), { recursive: true });
+	mkdirSync(join(cwd, ".qa/run/heal"), { recursive: true });
 	const files = {
-		"qa/journeys/blog.journey.ts": ["Blog archive"],
-		"qa/journeys/checkout.journey.ts": ["Guest checkout", "Account checkout"],
-		"qa/journeys/spa.journey.ts": ["SPA navigation"],
-		".qa/heal/checkout.journey.ts": ["Guest checkout", "Account checkout"],
+		".qa/journeys/blog.journey.ts": ["Blog archive"],
+		".qa/journeys/checkout.journey.ts": ["Guest checkout", "Account checkout"],
+		".qa/journeys/spa.journey.ts": ["SPA navigation"],
+		".qa/run/heal/checkout.journey.ts": ["Guest checkout", "Account checkout"],
 	};
 	Object.entries(files).forEach(([file, names]) => {
 		writeFileSync(join(cwd, file), journeyModule(file, names));
 	});
 	writeFileSync(
-		join(cwd, "qa/qa.config.ts"),
+		join(cwd, ".qa/qa.config.ts"),
 		`import blog from "./journeys/blog.journey.ts";
 import checkout from "./journeys/checkout.journey.ts";
 // import spa from "./journeys/spa.journey.ts";
@@ -52,7 +52,7 @@ export default { journeys: [checkout, blog] };`,
 test("runs the journeys listed in qa.config.ts, skipping commented-out files", async () => {
 	await expect(namesBySource()).resolves.toEqual([
 		{
-			file: "qa/qa.config.ts",
+			file: ".qa/qa.config.ts",
 			names: ["Guest checkout", "Account checkout", "Blog archive"],
 		},
 	]);
@@ -60,28 +60,28 @@ test("runs the journeys listed in qa.config.ts, skipping commented-out files", a
 
 test("filters by journey name, case-insensitively", async () => {
 	await expect(namesBySource(["guest"])).resolves.toEqual([
-		{ file: "qa/qa.config.ts", names: ["Guest checkout"] },
+		{ file: ".qa/qa.config.ts", names: ["Guest checkout"] },
 	]);
 });
 
 test("filters by journey file", async () => {
 	await expect(namesBySource(["blog.journey"])).resolves.toEqual([
-		{ file: "qa/qa.config.ts", names: ["Blog archive"] },
+		{ file: ".qa/qa.config.ts", names: ["Blog archive"] },
 	]);
 });
 
 test("runs a journey file directly, such as a trial heal, narrowed by name", async () => {
 	await expect(
-		namesBySource([".qa/heal/checkout.journey.ts", "Account"]),
+		namesBySource([".qa/run/heal/checkout.journey.ts", "Account"]),
 	).resolves.toEqual([
-		{ file: ".qa/heal/checkout.journey.ts", names: ["Account checkout"] },
+		{ file: ".qa/run/heal/checkout.journey.ts", names: ["Account checkout"] },
 	]);
 });
 
 test("rejects journeys that share a name", async () => {
 	await expect(
 		findJourneys(
-			[".qa/heal/checkout.journey.ts", "qa/journeys/checkout.journey.ts"],
+			[".qa/run/heal/checkout.journey.ts", ".qa/journeys/checkout.journey.ts"],
 			cwd,
 		),
 	).rejects.toThrow('Two journeys are named "Guest checkout"');

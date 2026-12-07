@@ -44,20 +44,20 @@ function located(step: Step): LocatedStep {
 
 /**
  * Define a user journey. Default-export one, or an array of related ones, from a `*.journey.ts`
- * file and list that file in qa/qa.config.ts `journeys`.
+ * file and list that file in .qa/qa.config.ts `journeys`.
  */
 export const journey = (definition: Omit<Journey, "location">): Journey => {
 	const location = captureLocation();
 	return location ? { ...definition, location } : definition;
 };
 
-/** Define per-project QA settings. Export it as the default export of qa/qa.config.ts. */
+/** Define per-project QA settings. Export it as the default export of .qa/qa.config.ts. */
 export const defineQaConfig = (config: QaConfig): QaConfig => config;
 
 /** Read a value from the environment (or `.env`) at run time, e.g. credentials. */
 export const env = (name: string): EnvValue => ({ env: name });
 
-/** Read a value from the current environment's `data` in qa/qa.config.ts. */
+/** Read a value from the current environment's `data` in .qa/qa.config.ts. */
 export const data = (key: string): DataValue => ({ data: key });
 
 /** Target an element by ARIA role and accessible name. */

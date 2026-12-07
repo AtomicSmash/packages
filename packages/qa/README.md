@@ -14,7 +14,7 @@ npx smash-qa run --env local
 
 Playwright comes with the package, so the site doesn't need it as a dependency. `run` and `inspect` download the browsers they need the first time (Chromium, plus Firefox and WebKit for `--browsers all`). On Linux CI you may also need to run `npx playwright install-deps` once for the system libraries.
 
-`init` creates `qa/qa.config.ts`, a homepage journey in `qa/journeys/`, `qa/memory.md`, and git-ignores `.qa/`.
+`init` creates `.qa/qa.config.ts`, a homepage journey in `.qa/journeys/`, `.qa/memory.md`, and git-ignores `.qa/run/`, where runs write their output.
 
 ### Claude skills
 
@@ -61,7 +61,7 @@ npx smash-qa init
 One file per area of the site, default-exporting a journey or an array of them:
 
 ```ts
-// qa/journeys/account.journey.ts
+// .qa/journeys/account.journey.ts
 import {
 	button,
 	click,
@@ -91,7 +91,7 @@ export default [
 ];
 ```
 
-Then add it to `qa/qa.config.ts`. Only listed journeys run:
+Then add it to `.qa/qa.config.ts`. Only listed journeys run:
 
 ```ts
 import { defineQaConfig } from "@atomicsmash/qa";
@@ -119,7 +119,7 @@ Journey names must be unique. Imports between QA files need the `.ts` extension.
 
 ### Multisite
 
-List the network's sites in `qa/qa.config.ts`. The main site is always there as `main`.
+List the network's sites in `.qa/qa.config.ts`. The main site is always there as `main`.
 
 ```ts
 export default defineQaConfig({
@@ -149,7 +149,7 @@ A site's `data` is merged over the environment's `data`. If a site has no URL fo
 
 | Command                                                                         | What it does                                                     |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `smash-qa init`                                                                 | Scaffold `qa/` without overwriting anything.                     |
+| `smash-qa init`                                                                 | Scaffold `.qa/` without overwriting anything.                    |
 | `smash-qa run [filters..] --env local\|staging [--site <a,b>] [--browsers all]` | Run journeys (optionally filtered by name, file or site).        |
 | `smash-qa inspect <path> --env local\|staging [--site <name>] [--as <role>]`    | Print a page's accessibility tree, to find real roles and names. |
 | `smash-qa list`                                                                 | List configured journeys.                                        |
@@ -160,7 +160,7 @@ Environments: `local` uses `local.url` (default `https://{projectName}.test`); `
 
 ## The report
 
-Each run writes `.qa/results/<run>/report.json` and `.qa/latest-report.json`.
+Each run writes `.qa/run/results/<run>/report.json` and `.qa/run/latest-report.json`.
 
 `journeys` has one result per journey, site and browser. `issues` groups failed results into distinct problems: the same journey failing at the same step in the same way. Each issue lists the `sites` it failed on, the sites it passed on (`passedOn`), the browsers, and the indexes of its results, so a problem on five sites is triaged once. The printed summary shows one line per issue.
 

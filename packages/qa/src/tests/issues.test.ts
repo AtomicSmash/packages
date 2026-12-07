@@ -37,7 +37,7 @@ const result = (
 	overrides: Partial<JourneyResult> = {},
 ): JourneyResult => ({
 	name: "Buy a product",
-	file: "qa/journeys/shop.journey.ts",
+	file: ".qa/journeys/shop.journey.ts",
 	project: "local__Chrome",
 	mutates: false,
 	tags: [],
@@ -59,7 +59,7 @@ test("the same step failing on several sites and browsers is one issue", () => {
 	expect(groupIssues(results)).toEqual([
 		{
 			journey: "Buy a product",
-			file: "qa/journeys/shop.journey.ts",
+			file: ".qa/journeys/shop.journey.ts",
 			step: {
 				index: 2,
 				description: "step 2",

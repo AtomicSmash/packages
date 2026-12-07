@@ -41,7 +41,7 @@ export function builder(yargs: Argv) {
 			alias: "s",
 			type: "string",
 			describe:
-				"Multisite site from qa/qa.config.ts `sites` to inspect (main is the main site). Defaults to `defaultSite`",
+				"Multisite site from .qa/qa.config.ts `sites` to inspect (main is the main site). Defaults to `defaultSite`",
 		})
 		.option("as", {
 			type: "string",

@@ -25,7 +25,7 @@ export function resolveValue(
 	const resolved = data[value.data];
 	if (resolved === undefined) {
 		throw new Error(
-			`Test data "${value.data}" is not defined for this environment in qa/qa.config.ts.`,
+			`Test data "${value.data}" is not defined for this environment in .qa/qa.config.ts.`,
 		);
 	}
 	return resolved;

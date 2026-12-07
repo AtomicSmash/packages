@@ -32,7 +32,7 @@ export type Target =
 /** A value read from the environment (e.g. `.env`) at run time. */
 export type EnvValue = { env: string };
 
-/** A value read from the per-environment `data` in qa/qa.config.ts. */
+/** A value read from the per-environment `data` in .qa/qa.config.ts. */
 export type DataValue = { data: string };
 
 /** A literal string or a reference resolved at run time. */
@@ -71,8 +71,8 @@ export type Journey = {
 	/** A WordPress role to run as, logged in as the `smash-qa-<role>` user. Logged out when omitted. */
 	as?: string;
 	/**
-	 * Multisite sites to run on, by their name in qa/qa.config.ts `sites`, or `"all"`.
-	 * Defaults to qa/qa.config.ts `defaultSite`.
+	 * Multisite sites to run on, by their name in .qa/qa.config.ts `sites`, or `"all"`.
+	 * Defaults to .qa/qa.config.ts `defaultSite`.
 	 */
 	sites?: string[] | "all";
 	steps: LocatedStep[];
@@ -101,7 +101,7 @@ export type SiteConfig =
 			data?: EnvironmentData;
 	  };
 
-/** Per-project QA settings in qa/qa.config.ts. */
+/** Per-project QA settings in .qa/qa.config.ts. */
 export type QaConfig = {
 	/** The journeys to run, usually one import per journey file. Comment one out to skip it. */
 	journeys?: JourneyExport[];
