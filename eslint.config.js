@@ -3,10 +3,12 @@ import { recommendedConfig as recommendedAtomicSmashConfig } from "./packages/co
 
 export default defineConfig([
 	globalIgnores([
+		"./.claude/**/*",
 		"./packages/__TEMPLATE__/**/*",
 		"**/dist/**/*",
 		"**/*.d.ts",
 		"./packages/init-testing/toCopy/**/*",
+		"./packages/qa/templates/**/*",
 	]),
 	{
 		files: [
@@ -70,6 +72,14 @@ export default defineConfig([
 		languageOptions: {
 			parserOptions: {
 				tsconfigRootDir: `${import.meta.dirname}/packages/init-testing`,
+			},
+		},
+	},
+	{
+		files: ["./packages/qa/**/*"],
+		languageOptions: {
+			parserOptions: {
+				tsconfigRootDir: `${import.meta.dirname}/packages/qa`,
 			},
 		},
 	},
