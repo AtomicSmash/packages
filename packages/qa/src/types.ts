@@ -60,6 +60,25 @@ export type Step =
 /** A step together with where it was declared. */
 export type LocatedStep = Step & { location?: SourceLocation };
 
+/** How an overlay is dismissed: click an element in it, or press a key such as Escape. */
+export type OverlayDismissal = Target | { press: string };
+
+/**
+ * A modal that can cover the page at any point, such as a cookie banner or newsletter popup.
+ * Journeys dismiss it automatically whenever it shows up.
+ */
+export type Overlay = {
+	/** Identifies the overlay in reports and in a journey's `keepOverlays`. */
+	name: string;
+	/** The overlay itself, while it is showing. */
+	detect: Target;
+	dismiss: OverlayDismissal;
+	/** Multisite sites it appears on. Defaults to every site. */
+	sites?: string[];
+	/** Environments it appears on. Defaults to every environment. */
+	envs?: Environment[];
+};
+
 /** A user journey: the unit that `smash-qa run` executes and the skill heals. */
 export type Journey = {
 	name: string;
@@ -75,6 +94,11 @@ export type Journey = {
 	 * Defaults to .qa/qa.config.ts `defaultSite`.
 	 */
 	sites?: string[] | "all";
+	/**
+	 * Overlays from .qa/qa.config.ts to leave alone, by name, or `true` for all of them. For
+	 * journeys that test an overlay itself, such as rejecting cookies.
+	 */
+	keepOverlays?: true | string[];
 	steps: LocatedStep[];
 	/** Where the journey was defined; set by `journey()`. */
 	location?: SourceLocation;
@@ -111,6 +135,8 @@ export type QaConfig = {
 	sites?: Record<string, SiteConfig>;
 	/** The site journeys without `sites` run on: `main` (the default) or a name from `sites`. */
 	defaultSite?: string;
+	/** Modals journeys dismiss whenever they show up, such as cookie banners and newsletter popups. */
+	overlays?: Overlay[];
 	/** Per-journey timeout in milliseconds. */
 	timeout?: number;
 };
@@ -131,6 +157,8 @@ export type SessionCookie = {
 export type ResolvedSite = {
 	baseURL: string;
 	data: Record<string, string>;
+	/** The overlays that can show up on this site on this environment. */
+	overlays: Overlay[];
 };
 
 /** Context handed from the CLI to the Playwright process for a single run. */

@@ -111,7 +111,72 @@ Journey names must be unique. Imports between QA files need the `.ts` extension.
 - **Actions:** `visit`, `click`, `fill`, `select`, `check`, `press`, `waitFor`, `a11y`.
 - **Assertions:** `expect.text`, `expect.visible`, `expect.url` (trailing `*` matches any suffix), `expect.title`, `expect.noConsoleErrors`.
 - **Values:** `env("NAME")` reads from the environment or `.env`. `data("key")` reads per-environment data from `qa.config.ts`'s `data` option.
-- **Options:** `envs: ["local", "staging"]` limits where a journey runs. `mutates: true` marks journeys that change data. `as: "<role>"` runs logged in. `sites: ["shop"]` or `sites: "all"` runs on multisite sites.
+- **Options:** `envs: ["local", "staging"]` limits where a journey runs. `mutates: true` marks journeys that change data. `as: "<role>"` runs logged in. `sites: ["shop"]` or `sites: "all"` runs on multisite sites. `keepOverlays: ["cookies"]` (or `true`) leaves overlays open.
+
+### Assertions and Playwright
+
+`expect` here is not Playwright's `expect`. The five assertions above are the only ones, and there is no step that hands you the `page` to write raw Playwright code. Steps are plain data so that reports can point at the failing line and `/as-qa:run-journeys` can heal a target without changing what the step checks.
+
+Under the hood each assertion runs a Playwright web-first assertion, so it waits and retries until the timeout:
+
+| Step                       | Runs                                                     |
+| -------------------------- | -------------------------------------------------------- |
+| `expect.text(t)`           | `expect(page.getByText(t).first()).toBeVisible()`        |
+| `expect.visible(target)`   | `expect(locator).toBeVisible()`                          |
+| `expect.url(path)`         | `expect.poll(...)` on the URL path, relative to the site |
+| `expect.title(t)`          | `expect(page).toHaveTitle(/t/)` (contains, not exact)    |
+| `expect.noConsoleErrors()` | No console errors or uncaught exceptions so far          |
+
+Not available yet, among others: negation (`not.toBeVisible`, `toBeHidden`), `toHaveCount`, `toHaveValue`, `toBeChecked`, `toBeEnabled`/`toBeDisabled`, `toHaveAttribute`, `toHaveText` on a specific element, and screenshot comparison. `expect.text` checks the whole page, so to check text inside one element, target the element itself, e.g. `expect.visible(role("alert", "Coupon applied"))`.
+
+### Overlays
+
+Cookie banners, newsletter popups and other modals can cover the page at any point. List them once in `.qa/qa.config.ts` and every journey dismisses them whenever they show up, before any step or assertion they would get in the way of. Don't add "accept cookies" steps to journeys.
+
+```ts
+import {
+	button,
+	cookieYes,
+	defineQaConfig,
+	overlay,
+	role,
+} from "@atomicsmash/qa";
+
+export default defineQaConfig({
+	journeys: [homepage, checkout],
+	overlays: [
+		cookieYes(),
+		overlay({
+			name: "newsletter",
+			detect: role("dialog", "Join our newsletter"),
+			dismiss: button("Close"),
+			// Optional: only on these sites and environments.
+			sites: ["shop"],
+			envs: ["staging"],
+		}),
+	],
+});
+```
+
+`detect` is the overlay while it's showing. `dismiss` is a target to click, looked up inside the overlay, or `{ press: "Escape" }`. Find both with `smash-qa inspect / --keep-overlays`, which leaves the overlays open; without the flag, `inspect` dismisses them first and says which it dismissed.
+
+Presets for common consent plugins accept all cookies:
+
+| Preset        | Name        | For                                                                                 |
+| ------------- | ----------- | ----------------------------------------------------------------------------------- |
+| `cookieYes()` | `cookieyes` | CookieYes (`cookie-law-info` v3+; not its legacy v1/v2 bar)                         |
+| `complianz()` | `complianz` | Complianz (`complianz-gdpr`)                                                        |
+| `cookiebot()` | `cookiebot` | Cookiebot. It only shows on domains registered for the site's ID, often not `.test` |
+| `borlabs()`   | `borlabs`   | Borlabs Cookie v3 (v2 selectors are unverified)                                     |
+| `oneTrust()`  | `onetrust`  | OneTrust                                                                            |
+
+Their selectors were checked against the plugins' shipped code in December 2026.
+
+Each takes the same options as `overlay()` to override its defaults, e.g. `cookieYes({ dismiss: css('[data-cky-tag="reject-button"]') })` to reject instead, or `complianz({ sites: ["shop"] })`.
+
+A journey that tests an overlay itself, such as rejecting cookies, keeps it open with `keepOverlays: ["cookieyes"]`, or `keepOverlays: true` for all of them.
+
+Each result in the report lists the `overlaysDismissed` during the journey. A click blocked by something that isn't a listed overlay fails as `blocked-by-overlay`: add that modal to `overlays` instead of changing the step.
 
 ### Logged-in journeys
 
@@ -147,12 +212,12 @@ A site's `data` is merged over the environment's `data`. If a site has no URL fo
 
 ## Commands
 
-| Command                                                                         | What it does                                                     |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `smash-qa init`                                                                 | Scaffold `.qa/` without overwriting anything.                    |
-| `smash-qa run [filters..] --env local\|staging [--site <a,b>] [--browsers all]` | Run journeys (optionally filtered by name, file or site).        |
-| `smash-qa inspect <path> --env local\|staging [--site <name>] [--as <role>]`    | Print a page's accessibility tree, to find real roles and names. |
-| `smash-qa list`                                                                 | List configured journeys.                                        |
+| Command                                                                                        | What it does                                                     |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `smash-qa init`                                                                                | Scaffold `.qa/` without overwriting anything.                    |
+| `smash-qa run [filters..] --env local\|staging [--site <a,b>] [--browsers all]`                | Run journeys (optionally filtered by name, file or site).        |
+| `smash-qa inspect <path> --env local\|staging [--site <name>] [--as <role>] [--keep-overlays]` | Print a page's accessibility tree, to find real roles and names. |
+| `smash-qa list`                                                                                | List configured journeys.                                        |
 
 Add `--json` to any command for machine-readable output. `run` exits `0` if all passed, `1` if any failed, `2` on a setup or config error.
 
@@ -168,7 +233,7 @@ For each failed result it records:
 
 - the `site` it ran on (`main` for the main site)
 - the failing step and its `file:line`
-- a `failureClass`: `locator-not-found`, `locator-ambiguous`, `assertion-mismatch`, `navigation`, `http-error`, `config`, `timeout` or `unknown`
+- a `failureClass`: `locator-not-found`, `locator-ambiguous`, `blocked-by-overlay`, `assertion-mismatch`, `navigation`, `http-error`, `config`, `timeout` or `unknown`
 - `bugSignals`: 5xx responses, PHP/WordPress errors, console errors, or a missing element with nothing similar on the page
 - `diagnostics`: URL, title, console errors, failed requests, aria snapshot, and `candidates` (likely replacements for a missing target, e.g. `button("Add to cart")`)
 - screenshot and trace paths

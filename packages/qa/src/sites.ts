@@ -5,6 +5,7 @@ import type {
 	ResolvedSite,
 	SiteConfig,
 } from "./types.js";
+import { overlaysFor } from "./overlays.js";
 
 /** The main site's name: the environment's own URL from smash.config.ts. */
 export const MAIN_SITE = "main";
@@ -18,13 +19,18 @@ function siteLocation(site: SiteConfig, env: Environment) {
 }
 
 /**
- * Work out the base URL and test data of every site on an environment: the main site, plus the
- * multisite sites in .qa/qa.config.ts that exist there. Paths resolve against the environment's domain.
+ * Work out the base URL, test data and overlays of every site on an environment: the main site,
+ * plus the multisite sites in .qa/qa.config.ts that exist there. Paths resolve against the
+ * environment's domain.
  */
 export function resolveSites(
 	env: Environment,
 	baseURL: string,
-	{ sites = {}, data }: Pick<QaConfig, "sites" | "data">,
+	{
+		sites = {},
+		data,
+		overlays = [],
+	}: Pick<QaConfig, "sites" | "data" | "overlays">,
 ): Record<string, ResolvedSite> {
 	if (MAIN_SITE in sites) {
 		throw new Error(
@@ -49,12 +55,20 @@ export function resolveSites(
 				{
 					baseURL: new URL(location, baseURL).href,
 					data: { ...envData, ...siteData },
+					overlays: overlaysFor(overlays, name, env),
 				},
 			] as const,
 		];
 	});
 	return Object.fromEntries([
-		[MAIN_SITE, { baseURL, data: envData }],
+		[
+			MAIN_SITE,
+			{
+				baseURL,
+				data: envData,
+				overlays: overlaysFor(overlays, MAIN_SITE, env),
+			},
+		],
 		...subsites,
 	]);
 }

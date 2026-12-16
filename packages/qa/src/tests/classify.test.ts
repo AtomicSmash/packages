@@ -26,6 +26,12 @@ describe("classifyFailure()", () => {
 			"locator-ambiguous",
 		],
 		[
+			click,
+			"locator.click: Timeout 30000ms exceeded.\nwaiting for getByRole('button', { name: 'Buy' })\n  - <div class=\"cky-consent-container\">…</div> intercepts pointer events\n  - retrying click action",
+			{},
+			"blocked-by-overlay",
+		],
+		[
 			{ action: "expectText", text: "Thanks" },
 			"expect(locator).toBeVisible() failed",
 			{},

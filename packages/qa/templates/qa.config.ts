@@ -21,6 +21,16 @@ export default defineQaConfig({
 	},
 
 	/**
+	 * Modals journeys dismiss whenever they show up, such as cookie banners and newsletter popups.
+	 * Use a preset for a known consent plugin, or overlay() for anything else, and import them
+	 * from "@atomicsmash/qa". Find targets with `npx smash-qa inspect / --keep-overlays`.
+	 */
+	overlays: [
+		// cookieYes(),
+		// overlay({ name: "newsletter", detect: role("dialog", "Join our newsletter"), dismiss: button("Close") }),
+	],
+
+	/**
 	 * Multisite only: the network's other sites, as a path (subdirectory sites) or a URL per
 	 * environment. Journeys opt in with sites: ["shop"] or sites: "all"; the rest run on
 	 * defaultSite (main unless set).

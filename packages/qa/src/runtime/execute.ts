@@ -12,25 +12,25 @@ export type StepContext = {
 };
 
 /**
- * Turn a journey target into a Playwright locator.
+ * Turn a journey target into a Playwright locator, on the page or inside another locator.
  */
-export function toLocator(page: Page, target: Target): Locator {
+export function toLocator(scope: Page | Locator, target: Target): Locator {
 	switch (target.by) {
 		case "role":
-			return page.getByRole(
+			return scope.getByRole(
 				target.role as Parameters<Page["getByRole"]>[0],
 				target.name === undefined
 					? {}
 					: { name: target.name, exact: target.exact },
 			);
 		case "label":
-			return page.getByLabel(target.label, { exact: target.exact });
+			return scope.getByLabel(target.label, { exact: target.exact });
 		case "text":
-			return page.getByText(target.text, { exact: target.exact });
+			return scope.getByText(target.text, { exact: target.exact });
 		case "testId":
-			return page.getByTestId(target.testId);
+			return scope.getByTestId(target.testId);
 		case "css":
-			return page.locator(target.selector);
+			return scope.locator(target.selector);
 	}
 }
 

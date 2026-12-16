@@ -51,6 +51,9 @@ export function classifyFailure(
 	if (/strict mode violation/i.test(message)) {
 		return "locator-ambiguous";
 	}
+	if (/intercepts pointer events/i.test(message)) {
+		return "blocked-by-overlay";
+	}
 	if (isAssertion(step)) {
 		return "assertion-mismatch";
 	}

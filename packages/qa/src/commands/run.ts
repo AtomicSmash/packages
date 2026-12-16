@@ -14,6 +14,7 @@ import { ENVIRONMENTS, resolveEnvironment } from "../environment.js";
 import type { JourneySource } from "../project.js";
 import { findJourneys, getProjectPaths, loadQaConfig } from "../project.js";
 import type { BrowserChoice } from "../playwright.js";
+import { assertKnownOverlays } from "../overlays.js";
 import { ensureBrowsers, runPlaywrightCli } from "../playwright.js";
 import { RUN_CONTEXT_VARIABLE } from "../runtime/context.js";
 import { createSessions } from "../session.js";
@@ -24,6 +25,7 @@ import {
 	journeySites,
 	pickSites,
 	resolveSites,
+	siteNames,
 } from "../sites.js";
 
 type RunArguments = {
@@ -215,6 +217,7 @@ export async function handler(args: ArgumentsCamelCase<RunArguments>) {
 		const environment = resolveEnvironment(args.env, smashConfig);
 		const journeys = sources.flatMap(({ journeys }) => journeys);
 		assertKnownSites(journeys, qaConfig);
+		assertKnownOverlays(journeys, qaConfig.overlays ?? [], siteNames(qaConfig));
 		const defaultSiteName = defaultSite(qaConfig);
 		const allSites = resolveSites(args.env, environment.baseURL, qaConfig);
 		if (!args.site.length) {

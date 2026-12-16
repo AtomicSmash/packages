@@ -3,6 +3,7 @@ import { recommendedConfig as recommendedAtomicSmashConfig } from "./packages/co
 
 export default defineConfig([
 	globalIgnores([
+		"./.claude/**/*",
 		"./packages/__TEMPLATE__/**/*",
 		"**/dist/**/*",
 		"**/*.d.ts",

@@ -7,7 +7,11 @@ import type {
 } from "@playwright/test/reporter";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
-import { FAILURE_ATTACHMENT, JOURNEY_ANNOTATION } from "../report.js";
+import {
+	FAILURE_ATTACHMENT,
+	JOURNEY_ANNOTATION,
+	OVERLAYS_ATTACHMENT,
+} from "../report.js";
 import { groupIssues } from "../issues.js";
 import { MAIN_SITE } from "../sites.js";
 import { readRunContext } from "./context.js";
@@ -29,9 +33,10 @@ export default class SmashQaReporter implements Reporter {
 		) as Partial<
 			Pick<JourneyResult, "file" | "mutates" | "tags" | "as" | "site">
 		>;
-		const failureBody = result.attachments.find(
-			({ name }) => name === FAILURE_ATTACHMENT,
-		)?.body;
+		const attachment = (attachmentName: string) =>
+			result.attachments.find(({ name }) => name === attachmentName)?.body;
+		const failureBody = attachment(FAILURE_ATTACHMENT);
+		const overlaysBody = attachment(OVERLAYS_ATTACHMENT);
 		const toRelative = (path: string) => relative(process.cwd(), path);
 
 		this.journeys.push({
@@ -44,6 +49,11 @@ export default class SmashQaReporter implements Reporter {
 			site: meta.site ?? MAIN_SITE,
 			status: result.status,
 			durationMs: result.duration,
+			...(overlaysBody
+				? {
+						overlaysDismissed: JSON.parse(overlaysBody.toString()) as string[],
+					}
+				: {}),
 			...(failureBody
 				? { failure: JSON.parse(failureBody.toString()) as StepFailure }
 				: {}),

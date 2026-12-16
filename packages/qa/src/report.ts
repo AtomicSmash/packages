@@ -5,6 +5,7 @@ import type { Environment, LocatedStep, SourceLocation } from "./types.js";
 export type FailureClass =
 	| "locator-not-found"
 	| "locator-ambiguous"
+	| "blocked-by-overlay"
 	| "assertion-mismatch"
 	| "navigation"
 	| "http-error"
@@ -50,6 +51,8 @@ export type JourneyResult = {
 	site: string;
 	status: "passed" | "failed" | "skipped" | "timedOut" | "interrupted";
 	durationMs: number;
+	/** Overlays from .qa/qa.config.ts that were dismissed during the journey, by name. */
+	overlaysDismissed?: string[];
 	failure?: StepFailure;
 	error?: string;
 	screenshots: string[];
@@ -100,6 +103,9 @@ export type RunReport = {
 
 /** Name of the test attachment that carries a {@link StepFailure} from the test to the reporter. */
 export const FAILURE_ATTACHMENT = "smash-qa-failure";
+
+/** Name of the test attachment that carries the names of the overlays a journey dismissed. */
+export const OVERLAYS_ATTACHMENT = "smash-qa-overlays";
 
 /** Name of the test annotation that carries journey metadata to the reporter. */
 export const JOURNEY_ANNOTATION = "smash-qa-journey";

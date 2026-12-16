@@ -1,25 +1,70 @@
 import type {
 	Journey,
 	JourneyExport,
+	LocatedStep,
 	ResolvedSite,
 	RunContext,
 } from "../types.js";
+import type { PageEvidence } from "./evidence.js";
+import type { StepContext } from "./execute.js";
+import type { Page, TestInfo } from "@playwright/test";
+import { activeOverlays } from "../overlays.js";
 import { flattenJourneys, journeyFile } from "../project.js";
-import { FAILURE_ATTACHMENT, JOURNEY_ANNOTATION } from "../report.js";
+import {
+	FAILURE_ATTACHMENT,
+	JOURNEY_ANNOTATION,
+	OVERLAYS_ATTACHMENT,
+} from "../report.js";
 import { journeySites } from "../sites.js";
 import { readRunContext } from "./context.js";
 import { describeStep } from "./describe.js";
 import { describeFailure, trackPage } from "./evidence.js";
 import { executeStep } from "./execute.js";
+import { installOverlays } from "./overlays.js";
 import { test } from "@playwright/test";
 
 /**
- * Register a journey on one site as a Playwright test, running each step as a reported test step.
+ * Run one journey step as a reported test step, attaching failure evidence if it fails.
+ */
+async function runStep(
+	page: Page,
+	[index, step]: [number, LocatedStep],
+	stepContext: StepContext,
+	evidence: PageEvidence,
+	testInfo: TestInfo,
+): Promise<void> {
+	await test.step(
+		describeStep(step),
+		async () => {
+			try {
+				await executeStep(page, step, stepContext);
+			} catch (error) {
+				const failure = await describeFailure(
+					page,
+					step,
+					index,
+					error,
+					evidence,
+				);
+				await testInfo.attach(FAILURE_ATTACHMENT, {
+					body: JSON.stringify(failure),
+					contentType: "application/json",
+				});
+				throw error;
+			}
+		},
+		{ location: step.location },
+	);
+}
+
+/**
+ * Register a journey on one site as a Playwright test, dismissing the site's overlays whenever
+ * they show up and running each step as a reported test step.
  */
 function registerJourneyOnSite(
 	journey: Journey,
 	file: string,
-	[site, { baseURL, data }]: [string, ResolvedSite],
+	[site, { baseURL, data, overlays }]: [string, ResolvedSite],
 	context: RunContext,
 ): void {
 	test(
@@ -48,33 +93,26 @@ function registerJourneyOnSite(
 					.addCookies(context.sessions[site]?.[journey.as] ?? []);
 			}
 			const evidence = trackPage(page);
-			for (const [index, step] of journey.steps.entries()) {
-				await test.step(
-					describeStep(step),
-					async () => {
-						try {
-							await executeStep(page, step, {
-								baseURL,
-								data,
-								consoleErrors: evidence.consoleErrors,
-							});
-						} catch (error) {
-							const failure = await describeFailure(
-								page,
-								step,
-								index,
-								error,
-								evidence,
-							);
-							await testInfo.attach(FAILURE_ATTACHMENT, {
-								body: JSON.stringify(failure),
-								contentType: "application/json",
-							});
-							throw error;
-						}
-					},
-					{ location: step.location },
-				);
+			const dismissed = new Set<string>();
+			await installOverlays(page, activeOverlays(overlays, journey), (name) =>
+				dismissed.add(name),
+			);
+			const stepContext = {
+				baseURL,
+				data,
+				consoleErrors: evidence.consoleErrors,
+			};
+			try {
+				for (const entry of journey.steps.entries()) {
+					await runStep(page, entry, stepContext, evidence, testInfo);
+				}
+			} finally {
+				if (dismissed.size) {
+					await testInfo.attach(OVERLAYS_ATTACHMENT, {
+						body: JSON.stringify([...dismissed]),
+						contentType: "application/json",
+					});
+				}
 			}
 		},
 	);

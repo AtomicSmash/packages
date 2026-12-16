@@ -5,6 +5,7 @@ import { ENVIRONMENTS, resolveEnvironment } from "../environment.js";
 import { ensureBrowsers } from "../playwright.js";
 import { loadQaConfig } from "../project.js";
 import { findServerErrorMarkers } from "../runtime/classify.js";
+import { dismissShownOverlays } from "../runtime/overlays.js";
 import { siteURL } from "../runtime/values.js";
 import { createSessions } from "../session.js";
 import { defaultSite, pickSites, resolveSites } from "../sites.js";
@@ -14,6 +15,7 @@ type InspectArguments = {
 	env: Environment;
 	site?: string;
 	as?: string;
+	keepOverlays: boolean;
 	json: boolean;
 };
 
@@ -48,6 +50,12 @@ export function builder(yargs: Argv) {
 			describe:
 				"WordPress role to view the page as, logged in as the smash-qa-<role> user",
 		})
+		.option("keep-overlays", {
+			type: "boolean",
+			default: false,
+			describe:
+				"Leave the overlays in .qa/qa.config.ts open, to find targets for a new or broken overlay",
+		})
 		.option("json", {
 			type: "boolean",
 			default: false,
@@ -56,7 +64,8 @@ export function builder(yargs: Argv) {
 }
 
 /**
- * Open a page in Chromium, logged in as a role if asked, and gather its status, title and aria snapshot.
+ * Open a page in Chromium, logged in as a role if asked, dismiss the site's overlays unless asked
+ * not to, and gather its status, title and aria snapshot.
  */
 async function inspectPage(args: InspectArguments) {
 	const { chromium } = await import("@playwright/test");
@@ -71,7 +80,7 @@ async function inspectPage(args: InspectArguments) {
 		[site],
 		args.env,
 	);
-	const baseURL = sites[site]?.baseURL ?? environment.baseURL;
+	const { baseURL = environment.baseURL, overlays = [] } = sites[site] ?? {};
 	const sessions = args.as
 		? await createSessions(
 				args.env,
@@ -92,9 +101,13 @@ async function inspectPage(args: InspectArguments) {
 			if (message.type() === "error") consoleErrors.push(message.text());
 		});
 		const response = await page.goto(siteURL(baseURL, args.path));
+		const overlaysDismissed = args.keepOverlays
+			? []
+			: await dismissShownOverlays(page, overlays);
 		return {
 			url: page.url(),
 			status: response?.status(),
+			overlaysDismissed,
 			title: await page.title(),
 			consoleErrors,
 			serverErrorMarkers: findServerErrorMarkers(await page.content()),
@@ -120,6 +133,9 @@ export async function handler(args: ArgumentsCamelCase<InspectArguments>) {
 				`URL: ${result.url}`,
 				`Status: ${String(result.status)}`,
 				`Title: ${result.title}`,
+				...(result.overlaysDismissed.length
+					? [`Overlays dismissed: ${result.overlaysDismissed.join(", ")}`]
+					: []),
 				...result.serverErrorMarkers.map((marker) => `Server error: ${marker}`),
 				...result.consoleErrors.map((error) => `Console error: ${error}`),
 				"",

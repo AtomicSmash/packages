@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { button, css, role } from "../journey";
+import { overlay } from "../overlays";
 import {
 	assertDefaultSiteExists,
 	assertKnownSites,
@@ -30,18 +32,22 @@ describe("resolveSites()", () => {
 			main: {
 				baseURL: "https://site.test",
 				data: { product: "/product/main/", coupon: "QA" },
+				overlays: [],
 			},
 			shop: {
 				baseURL: "https://site.test/shop/",
 				data: { product: "/product/main/", coupon: "QA" },
+				overlays: [],
 			},
 			trade: {
 				baseURL: "https://trade.site.test/",
 				data: { product: "/product/trade/", coupon: "QA" },
+				overlays: [],
 			},
 			archive: {
 				baseURL: "https://site.test/archive/",
 				data: { product: "/product/main/", coupon: "QA" },
+				overlays: [],
 			},
 		});
 	});
@@ -56,7 +62,38 @@ describe("resolveSites()", () => {
 
 	test("works without any sites", () => {
 		expect(resolveSites("local", "https://site.test", {})).toEqual({
-			main: { baseURL: "https://site.test", data: {} },
+			main: { baseURL: "https://site.test", data: {}, overlays: [] },
+		});
+	});
+
+	test("gives each site the overlays that appear on it on the environment", () => {
+		const cookies = overlay({
+			name: "cookies",
+			detect: css("#banner"),
+			dismiss: button("Accept"),
+		});
+		const newsletter = overlay({
+			name: "newsletter",
+			detect: role("dialog"),
+			dismiss: { press: "Escape" },
+			sites: ["shop"],
+			envs: ["staging"],
+		});
+		const sites = resolveSites("staging", "https://staging.example.com", {
+			...qaConfig,
+			overlays: [cookies, newsletter],
+		});
+		expect(
+			Object.fromEntries(
+				Object.entries(sites).map(([name, { overlays }]) => [
+					name,
+					overlays.map(({ name }) => name),
+				]),
+			),
+		).toEqual({
+			main: ["cookies"],
+			shop: ["cookies", "newsletter"],
+			trade: ["cookies"],
 		});
 	});
 
